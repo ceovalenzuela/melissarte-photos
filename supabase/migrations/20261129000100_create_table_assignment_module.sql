@@ -6,7 +6,7 @@ create table if not exists public.table_assignment_events (
   title text not null check (char_length(btrim(title)) between 1 and 140),
   event_date date,
   public_slug text not null unique,
-  organizer_token text not null unique,
+  organizer_token_hash bytea not null unique,
   active boolean not null default true,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
@@ -62,7 +62,7 @@ set search_path = ''
 as $$
   select exists (
     select 1 from public.table_assignment_events e
-    where e.id = p_event_id and e.organizer_token = p_token and e.active
+    where e.id = p_event_id and e.organizer_token_hash = extensions.digest(p_token, 'sha256') and e.active
   );
 $$;
 
@@ -81,8 +81,8 @@ begin
   end if;
   v_token := encode(extensions.gen_random_bytes(32), 'hex');
   v_slug := encode(extensions.gen_random_bytes(9), 'hex');
-  insert into public.table_assignment_events(title, event_date, public_slug, organizer_token)
-  values (btrim(p_title), p_event_date, v_slug, v_token)
+  insert into public.table_assignment_events(title, event_date, public_slug, organizer_token_hash)
+  values (btrim(p_title), p_event_date, v_slug, extensions.digest(v_token, 'sha256'))
   returning id into v_id;
   return jsonb_build_object('event_id', v_id, 'organizer_token', v_token, 'public_slug', v_slug);
 end;

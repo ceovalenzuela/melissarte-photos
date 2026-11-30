@@ -110,7 +110,7 @@ export default function TableAssignmentOrganizer({ eventId, token }: { eventId?:
     setImporting(true); setNotice("");
     try {
       let rows: string[][];
-      if (/\\.csv$/i.test(file.name) || file.type === "text/csv") {
+      if (/\.csv$/i.test(file.name) || file.type === "text/csv") {
         const text = (await file.text()).replace(/^\uFEFF/, "");
         rows = text.split(String.fromCharCode(10)).filter(Boolean).map(line => line.split(",").map(cell => cell.trim().replace(/^"|"$/g, "")));
       } else {
@@ -143,7 +143,7 @@ export default function TableAssignmentOrganizer({ eventId, token }: { eventId?:
           return values.map(v=>v ?? "");
         }).filter(row=>row.some(Boolean));
       }
-      const normalize = (s: string) => s.normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").toLowerCase().trim();
+      const normalize = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
       const headers = (rows[0] ?? []).map(normalize);
       const hasHeader = headers.some(h=>["nombre","nombre completo","invitado","name","guest"].includes(h));
       const find = (keys: string[], fallback: number) => { const i=headers.findIndex(h=>keys.includes(h)); return i<0?fallback:i; };

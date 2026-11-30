@@ -239,8 +239,7 @@ begin
     return jsonb_build_object('status', 'not_found');
   end if;
   select id into v_event_id from public.table_assignment_events
-  where public_slug = p_public_slug and active
-    and (event_date is null or event_date >= current_date);
+  where public_slug = p_public_slug and active\n    and (event_date is null or event_date >= current_date);
   if v_event_id is null then return jsonb_build_object('status', 'not_found'); end if;
   select count(*) into v_count from public.table_assignment_guests
   where event_id = v_event_id and lower(btrim(name)) = lower(btrim(p_guest_name));

@@ -112,7 +112,7 @@ export default function TableAssignmentOrganizer({ eventId, token }: { eventId?:
       let rows: string[][];
       if (/\\.csv$/i.test(file.name) || file.type === "text/csv") {
         const text = (await file.text()).replace(/^\uFEFF/, "");
-        rows = text.split(/\r?\n/).filter(Boolean).map(line => line.split(",").map(cell => cell.trim().replace(/^"|"$/g, "")));
+        rows = text.split(String.fromCharCode(10)).filter(Boolean).map(line => line.split(",").map(cell => cell.trim().replace(/^"|"$/g, "")));
       } else {
         const zip = await JSZip.loadAsync(await file.arrayBuffer());
         const workbook = await zip.file("xl/workbook.xml")?.async("text");
@@ -125,7 +125,7 @@ export default function TableAssignmentOrganizer({ eventId, token }: { eventId?:
         const rel = Array.from(relationships.getElementsByTagName("Relationship")).find(x => x.getAttribute("Id") === relId);
         const target = rel?.getAttribute("Target");
         if (!target) throw new Error("No encontré una hoja válida en el Excel.");
-        const path = target.startsWith("/") ? target.slice(1) : "xl/" + target.replace(/^\\.\\//, "");
+        const path = target.startsWith("/") ? target.slice(1) : "xl/" + target.replace(/^\.\//, "");
         const sheetXml = await zip.file(path)?.async("text");
         if (!sheetXml) throw new Error("No pude leer la primera hoja.");
         const sheet = parser.parseFromString(sheetXml, "application/xml");
@@ -160,7 +160,8 @@ export default function TableAssignmentOrganizer({ eventId, token }: { eventId?:
     } catch(e) { setNotice(message(e)); }
     finally { setImporting(false); if(fileRef.current) fileRef.current.value=""; }
   }
-\n  async function removeGuest(id: string) {
+
+  async function removeGuest(id: string) {
     if (!eventId || !token || !confirm("¿Eliminar este invitado?")) return;
     const { error } = await supabase.rpc("ta_delete_guest", {
       p_event_id: eventId, p_organizer_token: token, p_guest_id: id,

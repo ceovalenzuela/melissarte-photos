@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState, useRef } from "react";\nimport JSZip from "jszip";
+import { useCallback, useEffect, useState, useRef } from "react";
+import JSZip from "jszip";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 
@@ -106,8 +107,8 @@ export default function TableAssignmentOrganizer({ eventId, token }: { eventId?:
     try {
       let rows: string[][];
       if (/\\.csv$/i.test(file.name) || file.type === "text/csv") {
-        const text = (await file.text()).replace(/^\\uFEFF/, "");
-        rows = text.split(/\\r?\\n/).filter(Boolean).map(line => line.split(",").map(cell => cell.trim().replace(/^"|"$/g, "")));
+        const text = (await file.text()).replace(/^\uFEFF/, "");
+        rows = text.split(/\r?\n/).filter(Boolean).map(line => line.split(",").map(cell => cell.trim().replace(/^"|"$/g, "")));
       } else {
         const zip = await JSZip.loadAsync(await file.arrayBuffer());
         const workbook = await zip.file("xl/workbook.xml")?.async("text");

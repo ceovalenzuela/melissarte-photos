@@ -54,8 +54,7 @@ alter table public.table_assignment_guests enable row level security;
 revoke all on public.table_assignment_events, public.table_assignment_tables, public.table_assignment_guests from public, anon, authenticated;
 grant all on public.table_assignment_events, public.table_assignment_tables, public.table_assignment_guests to service_role;
 
--- Private helper: organizer tokens are compared in constant-time by Postgres equality
--- and are never returned by any read/list function.
+-- Private helper: organizer tokens are validated server-side and never returned by read/list functions.
 create or replace function public.ta_is_organizer(p_event_id uuid, p_token text)
 returns boolean
 language sql stable security definer
@@ -239,7 +238,8 @@ begin
     return jsonb_build_object('status', 'not_found');
   end if;
   select id into v_event_id from public.table_assignment_events
-  where public_slug = p_public_slug and active\n    and (event_date is null or event_date >= current_date);
+  where public_slug = p_public_slug and active
+    and (event_date is null or event_date >= current_date);
   if v_event_id is null then return jsonb_build_object('status', 'not_found'); end if;
   select count(*) into v_count from public.table_assignment_guests
   where event_id = v_event_id and lower(btrim(name)) = lower(btrim(p_guest_name));

@@ -84,14 +84,15 @@ export default function TableAssignmentOrganizer({ eventId }: { eventId?: string
   const organizerRpc = useCallback(async (action: string, params: Record<string, unknown> = {}) => {
     const response = await fetch("/api/asignacion/rpc", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ eventId, action, params }) });
     const result = await response.json();
-    if (!response.ok) throw new Error(result.error || "No se pudo completar la operación.");
-    return result.data;
+    if (!response.ok) return { data: null, error: new Error(result.error || "No se pudo completar la operación.") };
+    return { data: result.data, error: null };
   }, [eventId]);
 
   const load = useCallback(async () => {
     if (!eventId) return;
     const result = await organizerRpc("get_event");
-    setData(result as EventData);
+    if (result.error) throw result.error;
+    setData(result.data as EventData);
   }, [eventId, organizerRpc]);
 
   useEffect(() => {

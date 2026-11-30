@@ -45,8 +45,8 @@ function parseCsv(source: string): string[][] {
     } else if (char === ",") {
       row.push(cell.trim());
       cell = "";
-    } else if (char === "\\n" || char === "\\r") {
-      if (char === "\\r" && source[i + 1] === "\\n") i++;
+    } else if (char === "\n" || char === "\r") {
+      if (char === "\r" && source[i + 1] === "\n") i++;
       row.push(cell.trim());
       cell = "";
       if (row.some(value => value.length > 0)) rows.push(row);

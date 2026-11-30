@@ -239,7 +239,7 @@ begin
     return jsonb_build_object('status', 'not_found');
   end if;
   select id into v_event_id from public.table_assignment_events
-  where public_slug = p_public_slug and active;
+  where public_slug = p_public_slug and active\n    and (event_date is null or event_date >= current_date);
   if v_event_id is null then return jsonb_build_object('status', 'not_found'); end if;
   select count(*) into v_count from public.table_assignment_guests
   where event_id = v_event_id and lower(btrim(name)) = lower(btrim(p_guest_name));
@@ -282,7 +282,7 @@ set search_path = ''
 as $$
   select jsonb_build_object('title', e.title)
   from public.table_assignment_events e
-  where e.public_slug = p_public_slug and e.active;
+  where e.public_slug = p_public_slug and e.active and (e.event_date is null or e.event_date >= current_date);
 $$;
 revoke all on function public.ta_get_public_event_title(text) from public;
 grant execute on function public.ta_get_public_event_title(text) to anon, authenticated;

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState, useRef } from "react";
 import JSZip from "jszip";
+import QRCode from "qrcode";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 
@@ -33,6 +34,7 @@ export default function TableAssignmentOrganizer({ eventId, token }: { eventId?:
   const [filter, setFilter] = useState("");\n  const [importing, setImporting] = useState(false);\n  const fileRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
+  const [qrDataUrl, setQrDataUrl] = useState("");
 
   const load = useCallback(async () => {
     if (!eventId || !token) return;
@@ -171,6 +173,17 @@ export default function TableAssignmentOrganizer({ eventId, token }: { eventId?:
   const unassigned = (data?.guests ?? []).filter((g) => !g.table_id).length;
   const publicUrl = typeof window !== "undefined" && data ? `${window.location.origin}/asignacion/${data.event.public_slug}` : "";
 
+  useEffect(() => {
+    if (!publicUrl) { setQrDataUrl(""); return; }
+    let cancelled = false;
+    void QRCode.toDataURL(publicUrl, {
+      width: 360, margin: 2, errorCorrectionLevel: "H",
+      color: { dark: "#332B27", light: "#FFFFFF" },
+    }).then(url => { if (!cancelled) setQrDataUrl(url); })
+      .catch(() => { if (!cancelled) setQrDataUrl(""); });
+    return () => { cancelled = true; };
+  }, [publicUrl]);
+
   if (!eventId || !token) {
     return <form onSubmit={createEvent} className="mx-auto max-w-xl space-y-5 rounded-3xl border border-[#E9E1D5] bg-white p-6 shadow-sm sm:p-8">
       <div><p className="text-xs font-semibold uppercase tracking-[.2em] text-[#A88249]">Melissarte · Asignación de mesas</p><h1 className="mt-2 text-2xl font-semibold text-[#332B27]">Configura tu evento</h1><p className="mt-2 text-sm text-[#7D7467]">Crea el espacio para organizar tus mesas e invitados.</p></div>
@@ -189,7 +202,7 @@ export default function TableAssignmentOrganizer({ eventId, token }: { eventId?:
       <h1 className="mt-2 text-2xl font-semibold text-[#332B27]">{data.event.title}</h1>
       <p className="mt-1 text-sm text-[#7D7467]">{data.event.event_date ? new Date(data.event.event_date + "T12:00:00").toLocaleDateString("es-MX", {dateStyle:"long"}) : "Fecha por definir"}</p>
       <div className="mt-4 flex flex-wrap gap-3 text-sm"><span className="rounded-full bg-[#F5F0E8] px-3 py-2">{data.guests.length} invitados</span><span className="rounded-full bg-[#F5F0E8] px-3 py-2">{data.tables.length} mesas</span><span className="rounded-full bg-[#F5F0E8] px-3 py-2">{unassigned} sin asignar</span></div>
-      <div className="mt-4 rounded-xl bg-[#F8F5F0] p-3"><p className="text-xs text-[#7D7467]">Enlace público para compartir o generar el QR</p><div className="mt-1 break-all text-sm text-[#51473D]">{publicUrl}</div><button onClick={()=>navigator.clipboard.writeText(publicUrl)} className="mt-2 text-sm font-semibold text-[#98733D]">Copiar enlace</button></div>
+      <div className="mt-4 flex flex-wrap items-center gap-4 rounded-xl bg-[#F8F5F0] p-3"><div className="min-w-0 flex-1"><p className="text-xs text-[#7D7467]">Enlace público para compartir o imprimir en tu letrero</p><div className="mt-1 break-all text-sm text-[#51473D]">{publicUrl}</div><button onClick={()=>navigator.clipboard.writeText(publicUrl)} className="mt-2 text-sm font-semibold text-[#98733D]">Copiar enlace</button></div>{qrDataUrl && <div className="shrink-0 rounded-lg bg-white p-2"><img src={qrDataUrl} alt="Código QR para consultar la asignación de mesas" className="h-28 w-28" /><a href={qrDataUrl} download={`QR-${data.event.title.replace(/[^a-z0-9]+/gi,"-")}.png`} className="mt-1 block text-center text-xs font-semibold text-[#98733D]">Descargar QR</a></div>}</div>
     </header>
 
     {notice && <p role="status" className="rounded-xl bg-[#F8F5F0] p-3 text-sm text-[#51473D]">{notice}</p>}

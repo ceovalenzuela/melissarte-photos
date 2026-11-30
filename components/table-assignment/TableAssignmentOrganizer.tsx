@@ -31,7 +31,9 @@ export default function TableAssignmentOrganizer({ eventId, token }: { eventId?:
   const [phone, setPhone] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
   const [targetTable, setTargetTable] = useState("");
-  const [filter, setFilter] = useState("");\n  const [importing, setImporting] = useState(false);\n  const fileRef = useRef<HTMLInputElement>(null);
+  const [filter, setFilter] = useState("");
+  const [importing, setImporting] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [qrDataUrl, setQrDataUrl] = useState("");

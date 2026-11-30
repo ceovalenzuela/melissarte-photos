@@ -62,7 +62,7 @@ function parseCsv(source: string): string[][] {
   return rows;
 }
 
-export default function TableAssignmentOrganizer({ eventId, token }: { eventId?: string; token?: string }) {
+export default function TableAssignmentOrganizer({ eventId }: { eventId?: string }) {
   const router = useRouter();
   const [title, setTitle] = useState("");
   const [date, setDate] = useState("");
@@ -81,18 +81,22 @@ export default function TableAssignmentOrganizer({ eventId, token }: { eventId?:
   const [notice, setNotice] = useState("");
   const [qrDataUrl, setQrDataUrl] = useState("");
 
+  const organizerRpc = useCallback(async (action: string, params: Record<string, unknown> = {}) => {
+    const response = await fetch("/api/asignacion/rpc", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ eventId, action, params }) });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || "No se pudo completar la operación.");
+    return result.data;
+  }, [eventId]);
+
   const load = useCallback(async () => {
-    if (!eventId || !token) return;
-    const { data: result, error } = await supabase.rpc("ta_get_event", {
-      p_event_id: eventId, p_organizer_token: token,
-    });
-    if (error) throw error;
+    if (!eventId) return;
+    const result = await organizerRpc("get_event");
     setData(result as EventData);
-  }, [eventId, token]);
+  }, [eventId, organizerRpc]);
 
   useEffect(() => {
-    if (eventId && token) void load().catch((e) => setNotice(message(e)));
-  }, [eventId, token, load]);
+    if (eventId) void load().catch((e) => setNotice(message(e)));
+  }, [eventId, load]);
 
   async function createEvent(e: React.FormEvent) {
     e.preventDefault();
@@ -102,16 +106,19 @@ export default function TableAssignmentOrganizer({ eventId, token }: { eventId?:
     });
     setBusy(false);
     if (error) return setNotice(message(error));
-    router.push(`/asignacion/organizar?event=${result.event_id}&token=${result.organizer_token}`);
+    const session = await fetch("/api/asignacion/session", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ eventId: result.event_id, token: result.organizer_token }) });
+    const sessionResult = await session.json();
+    if (!session.ok) return setNotice(sessionResult.error || "No se pudo iniciar la sesión del organizador.");
+    router.push(`/asignacion/organizar?event=${result.event_id}`);
     router.refresh();
   }
 
   async function addTable(e: React.FormEvent) {
     e.preventDefault();
-    if (!eventId || !token) return;
+    if (!eventId) return;
     setBusy(true); setNotice("");
-    const { error } = await supabase.rpc("ta_save_table", {
-      p_event_id: eventId, p_organizer_token: token, p_label: tableLabel,
+    const { error } = await organizerRpc("save_table", {
+      p_label: tableLabel,
       p_capacity: capacity ? Number(capacity) : null, p_sort_order: (data?.tables.length ?? 0) + 1,
     });
     setBusy(false);
@@ -121,10 +128,10 @@ export default function TableAssignmentOrganizer({ eventId, token }: { eventId?:
 
   async function addGuest(e: React.FormEvent) {
     e.preventDefault();
-    if (!eventId || !token) return;
+    if (!eventId) return;
     setBusy(true); setNotice("");
-    const { error } = await supabase.rpc("ta_save_guest", {
-      p_event_id: eventId, p_organizer_token: token, p_name: guestName,
+    const { error } = await organizerRpc("save_guest", {
+      p_name: guestName,
       p_family_group: family, p_phone: phone,
     });
     setBusy(false);
@@ -133,10 +140,10 @@ export default function TableAssignmentOrganizer({ eventId, token }: { eventId?:
   }
 
   async function assign() {
-    if (!eventId || !token || selected.length === 0) return;
+    if (!eventId || selected.length === 0) return;
     setBusy(true); setNotice("");
-    const { data: result, error } = await supabase.rpc("ta_assign_guests", {
-      p_event_id: eventId, p_organizer_token: token, p_guest_ids: selected,
+    const { data: result, error } = await organizerRpc("assign_guests", {
+      p_guest_ids: selected,
       p_table_id: targetTable || null,
     });
     setBusy(false);
@@ -149,7 +156,7 @@ export default function TableAssignmentOrganizer({ eventId, token }: { eventId?:
 
 
   async function importFile(file: File) {
-    if (!eventId || !token) return;
+    if (!eventId) return;
     setImporting(true); setNotice("");
     try {
       let rows: string[][];
@@ -196,7 +203,7 @@ export default function TableAssignmentOrganizer({ eventId, token }: { eventId?:
       const list=rows.slice(hasHeader?1:0).map(row=>({name:(row[ni]??"").trim(),family_group:(row[gi]??"").trim(),phone:(row[pi]??"").trim()})).filter(g=>g.name);
       if (!list.length) throw new Error("No encontré nombres en el archivo.");
       if (list.length>500) throw new Error("Importa máximo 500 invitados por archivo.");
-      const {data:count,error}=await supabase.rpc("ta_import_guests",{p_event_id:eventId,p_organizer_token:token,p_guests:list});
+      const {data:count,error}=await organizerRpc("import_guests",{p_guests:list});
       if(error) throw error;
       await load();
       setNotice(`Se importaron ${count} invitados correctamente.`);
@@ -205,9 +212,9 @@ export default function TableAssignmentOrganizer({ eventId, token }: { eventId?:
   }
 
   async function removeGuest(id: string) {
-    if (!eventId || !token || !confirm("¿Eliminar este invitado?")) return;
-    const { error } = await supabase.rpc("ta_delete_guest", {
-      p_event_id: eventId, p_organizer_token: token, p_guest_id: id,
+    if (!eventId || !confirm("¿Eliminar este invitado?")) return;
+    const { error } = await organizerRpc("delete_guest", {
+      p_guest_id: id,
     });
     if (error) return setNotice(message(error));
     await load();
@@ -217,7 +224,8 @@ export default function TableAssignmentOrganizer({ eventId, token }: { eventId?:
     [g.name, g.family_group].join(" ").toLowerCase().includes(filter.toLowerCase())
   );
   const unassigned = (data?.guests ?? []).filter((g) => !g.table_id).length;
-  const publicUrl = typeof window !== "undefined" && data ? `${window.location.origin}/asignacion/${data.event.public_slug}` : "";
+  const [publicUrl, setPublicUrl] = useState("");
+  useEffect(() => { if (data && typeof window !== "undefined") setPublicUrl(`${window.location.origin}/asignacion/${data.event.public_slug}`); }, [data]);
 
   useEffect(() => {
     if (!publicUrl) { setQrDataUrl(""); return; }
@@ -230,7 +238,7 @@ export default function TableAssignmentOrganizer({ eventId, token }: { eventId?:
     return () => { cancelled = true; };
   }, [publicUrl]);
 
-  if (!eventId || !token) {
+  if (!eventId) {
     return <form onSubmit={createEvent} className="mx-auto max-w-xl space-y-5 rounded-3xl border border-[#E9E1D5] bg-white p-6 shadow-sm sm:p-8">
       <div><p className="text-xs font-semibold uppercase tracking-[.2em] text-[#A88249]">Melissarte · Asignación de mesas</p><h1 className="mt-2 text-2xl font-semibold text-[#332B27]">Configura tu evento</h1><p className="mt-2 text-sm text-[#7D7467]">Crea el espacio para organizar tus mesas e invitados.</p></div>
       <label className="block text-sm font-medium text-[#51473D]">Nombre del evento<input required maxLength={140} value={title} onChange={e=>setTitle(e.target.value)} placeholder="Boda de Ana y Luis" className="mt-2 w-full rounded-xl border border-[#DED5C9] px-4 py-3 outline-none focus:border-[#A88249]" /></label>
